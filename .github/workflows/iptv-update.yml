@@ -6,6 +6,7 @@ on:
     # 也可以在本仓库 Actions 页面点 “Run workflow” 手动运行
     - cron: "*/30 * * * *"
   workflow_dispatch:
+  push:   # 推送到仓库时也触发一次（方便刚改完就验证）
 
 # 同一时间只跑一个，避免两次请求撞在一起
 concurrency:
