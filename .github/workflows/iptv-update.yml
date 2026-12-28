@@ -5,6 +5,7 @@ on:
     # 每天北京时间凌晨 3 点开始（UTC 前一天 19:00）；脚本会连续多轮，直到全部候选线路测完
     - cron: "0 19 * * *"
   workflow_dispatch:
+  push:
 
 concurrency:
   group: iptv-update
@@ -17,10 +18,14 @@ jobs:
     steps:
       - name: 触发主机更新（连续多轮，直到全部候选测完）
         env:
-          BASE_URL: ${{ vars.IPTV_UPDATE_URL || 'http://iptv.opify.online/update.php?key=opify-iptv-2026' }}
+          UPDATE_URL: ${{ secrets.IPTV_UPDATE_URL }}
         run: |
           set -u
-          url="$BASE_URL"
+          url="$UPDATE_URL"
+          if [ -z "$url" ]; then
+            echo "未设置仓库 Secret：IPTV_UPDATE_URL"
+            exit 1
+          fi
           for round in $(seq 1 12); do
             if [ "$round" -eq 1 ]; then
               case "$url" in
