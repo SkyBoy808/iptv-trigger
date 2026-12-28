@@ -2,9 +2,10 @@ name: IPTV 定时更新
 
 on:
   schedule:
-    # 每天北京时间凌晨 4 点 = UTC 时间前一天 20:00
-    - cron: "0 20 * * *"
+    # 每天北京时间凌晨 3 点开始（UTC 前一天 19:00）；脚本会连续多轮，直到全部候选线路测完
+    - cron: "0 19 * * *"
   workflow_dispatch:
+  push:
 
 concurrency:
   group: iptv-update
@@ -13,16 +14,34 @@ concurrency:
 jobs:
   trigger:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 25
     steps:
-      - name: 触发主机更新（强制重抓来源）
+      - name: 触发主机更新（连续多轮，直到全部候选测完）
         env:
-          UPDATE_URL: ${{ vars.IPTV_UPDATE_URL || 'http://iptv.opify.online/update.php?key=opify-iptv-2026&force=1' }}
+          BASE_URL: ${{ vars.IPTV_UPDATE_URL || 'http://iptv.opify.online/update.php?key=opify-iptv-2026' }}
         run: |
-          code=$(curl -sS -m 80 -A "Googlebot/2.1 (+http://www.google.com/bot.html)" -o resp.txt -w "%{http_code}" "$UPDATE_URL" || true)
-          echo "HTTP $code"
-          head -n 12 resp.txt || true
-          if [ "$code" != "200" ]; then
-            echo "触发失败"
-            exit 1
-          fi
+          set -u
+          url="$BASE_URL"
+          for round in $(seq 1 12); do
+            if [ "$round" -eq 1 ]; then
+              case "$url" in
+                *\?*) target="$url&force=1&reset=1" ;;
+                *) target="$url?force=1&reset=1" ;;
+              esac
+            else
+              target="$url"
+            fi
+            echo "===== 第 $round 轮 ====="
+            code=$(curl -sS -m 80 -A "Googlebot/2.1 (+http://www.google.com/bot.html)" -o resp.txt -w "%{http_code}" "$target" || true)
+            echo "HTTP $code"
+            head -n 5 resp.txt || true
+            if [ "$code" != "200" ]; then
+              echo "触发失败，停止"
+              exit 1
+            fi
+            if grep -q "本次探测 0 条" resp.txt; then
+              echo "全部候选已测完，提前结束"
+              break
+            fi
+            sleep 2
+          done
