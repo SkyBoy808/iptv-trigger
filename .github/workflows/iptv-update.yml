@@ -1,0 +1,31 @@
+name: IPTV 定时更新
+
+on:
+  schedule:
+    # 每 30 分钟触发一次（GitHub 的定时使用 UTC，每 30 分钟与时区无关）
+    # 也可以在本仓库 Actions 页面点 “Run workflow” 手动运行
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+# 同一时间只跑一个，避免两次请求撞在一起
+concurrency:
+  group: iptv-update
+  cancel-in-progress: false
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: 触发主机更新
+        env:
+          # 默认直接用主机更新地址；想换成自己的变量时，在仓库 Variables 里加 IPTV_UPDATE_URL 即可覆盖
+          UPDATE_URL: ${{ vars.IPTV_UPDATE_URL || 'http://iptv.opify.online/update.php?key=opify-iptv-2026' }}
+        run: |
+          code=$(curl -sS -m 80 -A "Googlebot/2.1 (+http://www.google.com/bot.html)" -o resp.txt -w "%{http_code}" "$UPDATE_URL" || true)
+          echo "HTTP $code"
+          head -n 12 resp.txt || true
+          if [ "$code" != "200" ]; then
+            echo "触发失败"
+            exit 1
+          fi
