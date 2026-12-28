@@ -5,6 +5,7 @@ on:
     # 每天北京时间凌晨 3 点开始（UTC 前一天 19:00）；脚本会连续多轮，直到全部候选线路测完
     - cron: "0 19 * * *"
   workflow_dispatch:
+  push:
 
 concurrency:
   group: iptv-update
